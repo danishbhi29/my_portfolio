@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IMDb Sentiment Lab - 3D Interactive Showcase</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Three.js & OrbitControls & GSAP -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #e9ebe2;
+      color: #212529;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    .mono { font-family: 'Fira Code', monospace; }
+
+    .hero-card {
+      background: rgba(235, 233, 226, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    }
+
+    .glass-btn {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      transition: all 0.2s ease;
+    }
+
+    .glass-btn:hover {
+      background: rgba(255, 255, 255, 0.98);
+      transform: translateY(-1px);
+    }
+
+    .glass-btn.active {
+      background: #10b981;
+      color: white;
+      border-color: #059669;
+    }
+
+    html, body { width: 100%; height: 100%; min-height: 0; margin: 0; overflow: hidden; background: #e9ebe2; }
+    body { position: relative; }
+    #canvas-container { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+    #canvas-container canvas { display: block; width: 100%; height: 100%; }
+    body > .absolute:not(#canvas-container), body > #monitor-canvas { display: none !important; }
+  </style>
+</head>
+<body class="w-screen h-screen overflow-hidden">
+
+  <!-- 3D Canvas -->
+  <div id="canvas-container" class="absolute inset-0 w-full h-full z-0 cursor-grab active:cursor-grabbing"></div>
+
+  <!-- TOP MINIMAL UI HEADER -->
+  <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="hero-card px-4 py-2 rounded-xl pointer-events-auto flex items-center gap-3">
+      <span class="text-xs font-semibold tracking-wider text-gray-400 mono">04 / NLP · MODEL COMPARISON</span>
+      <h1 class="text-sm font-bold text-gray-900 border-l border-gray-300 pl-3">IMDb Sentiment Lab</h1>
+      <div class="hidden lg:flex items-center gap-1.5 mono text-[10px] border-l border-gray-300 pl-3">
+        <span class="px-1.5 py-0.5 bg-white/90 border border-gray-300/80 rounded text-gray-700">Python</span>
+        <span class="px-1.5 py-0.5 bg-white/90 border border-gray-300/80 rounded text-gray-700">TensorFlow</span>
+        <span class="px-1.5 py-0.5 bg-emerald-100 border border-emerald-300 rounded text-emerald-800 font-medium">LSTM & RoBERTa</span>
+        <span class="px-1.5 py-0.5 bg-amber-100 border border-amber-300 rounded text-amber-800 font-medium">TF-IDF</span>
+      </div>
+    </div>
+
+    <!-- Workflow Stages Navigation -->
+    <div class="hero-card p-1.5 rounded-xl pointer-events-auto flex items-center gap-1 text-[11px] mono">
+      <button onclick="goToStage(0)" id="step-btn-0" class="glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-bold">1</span>
+        <span class="hidden sm:inline">Movie Reviews</span>
+      </button>
+
+      <button onclick="goToStage(1)" id="step-btn-1" class="glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-full bg-gray-300 text-gray-700 flex items-center justify-center text-[9px] font-bold">2</span>
+        <span class="hidden sm:inline">Feature Extract</span>
+      </button>
+
+      <button onclick="goToStage(2)" id="step-btn-2" class="glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-full bg-gray-300 text-gray-700 flex items-center justify-center text-[9px] font-bold">3</span>
+        <span class="hidden sm:inline">Neural Model</span>
+      </button>
+
+      <button onclick="goToStage(3)" id="step-btn-3" class="glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-full bg-gray-300 text-gray-700 flex items-center justify-center text-[9px] font-bold">4</span>
+        <span class="hidden sm:inline">Sentiment Buckets</span>
+      </button>
+
+      <button id="btn-replay" class="glass-btn px-2 py-1 rounded-lg text-gray-700 ml-1" title="Replay Sequence">
+        <i class="fa-solid fa-rotate-right text-[10px]"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- BOTTOM CONTROL BAR -->
+  <div class="absolute bottom-3 left-1/2 transform -translate-x-1/2 z-20 w-11/12 max-w-lg pointer-events-auto">
+    <div class="hero-card px-4 py-2 rounded-full flex items-center justify-between shadow-md">
+      <div class="flex items-center gap-2 overflow-hidden mr-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
+        <span id="status-text" class="text-[11px] font-medium mono text-gray-700 truncate">Stage 1: Ingesting IMDb cinema review transcripts...</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-prev" class="w-7 h-7 rounded-full glass-btn flex items-center justify-center text-[10px] text-gray-700">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <button id="btn-play-pause" class="px-2.5 py-1 rounded-full glass-btn text-[10px] font-semibold mono text-emerald-800 flex items-center gap-1">
+          <i id="play-icon" class="fa-solid fa-pause"></i>
+          <span id="play-text">Pause</span>
+        </button>
+        <button id="btn-next" class="w-7 h-7 rounded-full glass-btn flex items-center justify-center text-[10px] text-gray-700">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offscreen Monitor Texture Canvas -->
+  <canvas id="monitor-canvas" width="512" height="384" class="hidden"></canvas>
+
+  <script>
+    /* =========================================================================
+     * THREE.JS & SCENE SETUP FOR IMDB SENTIMENT LAB
+     * ========================================================================= */
+    let scene, camera, renderer, controls;
+    let monitorMesh, monitorCanvas, monitorCtx, monitorTexture;
+    let movingCards = [];
+    let isPlaying = true;
+    let currentStage = 0;
+    let simTime = 0;
+
+    const COLORS = {
+      bg: 0xe9ebe2,
+      grid: 0xc8c6be,
+      desk: 0xf5f5f0,
+      positive: 0x10b981,
+      negative: 0xf43f5e,
+      reelMetal: 0x94a3b8,
+      popcornRed: 0xef4444,
+      popcornGold: 0xfde047
+    };
+
+    const REVIEWS = [
+      { text: "A breathtaking visual masterpiece with stunning performances!", pos: true },
+      { text: "Boring plot, weak dialogue, and terrible pacing.", pos: false },
+      { text: "Unforgettable cinematic experience. Deserves an Oscar!", pos: true },
+      { text: "Completely wasted potential and uninspired direction.", pos: false },
+      { text: "Smart screenplay, emotional depth, and brilliant score.", pos: true },
+      { text: "Predictable, shallow, and frankly hard to sit through.", pos: false },
+      { text: "Spectacular acting from start to finish. Highly recommended!", pos: true }
+    ];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initScene();
+      initMonitorCanvas();
+      buildEnvironment();
+      buildCinemaProps();
+      buildModelTrainingStation();
+      buildSentimentPedestals();
+      buildMetricBadges();
+      setupLighting();
+      animate();
+    });
+
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(COLORS.bg);
+      scene.fog = new THREE.Fog(COLORS.bg, 25, 75);
+
+      camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 7.2, 13.8);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.maxPolarAngle = Math.PI / 2 - 0.02;
+      controls.minDistance = 4;
+      controls.maxDistance = 25;
+      controls.target.set(0, 1.6, 0);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+    }
+
+    function setupLighting() {
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.88);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      dirLight.position.set(6, 16, 8);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.bias = -0.0001;
+      scene.add(dirLight);
+
+      // Dedicated lights for Positive & Negative pedestals
+      const posLight = new THREE.PointLight(0x10b981, 0.7, 7);
+      posLight.position.set(5.2, 3.8, -1.2);
+      scene.add(posLight);
+
+      const negLight = new THREE.PointLight(0xf43f5e, 0.7, 7);
+      negLight.position.set(5.0, 2.8, 2.5);
+      scene.add(negLight);
+    }
+
+    function buildEnvironment() {
+      const grid = new THREE.GridHelper(50, 50, COLORS.grid, COLORS.grid);
+      grid.position.y = 0;
+      grid.material.opacity = 0.65;
+      grid.material.transparent = true;
+      scene.add(grid);
+
+      const planeGeo = new THREE.PlaneGeometry(80, 80);
+      const planeMat = new THREE.ShadowMaterial({ opacity: 0.12 });
+      const shadowPlane = new THREE.Mesh(planeGeo, planeMat);
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.y = -0.01;
+      shadowPlane.receiveShadow = true;
+      scene.add(shadowPlane);
+    }
+
+    /* Helper: Rounded Box */
+    function createRoundedBox(w, h, d, r, color, roughness = 0.3) {
+      const shape = new THREE.Shape();
+      const x = -w/2, y = -h/2;
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + w - r, y);
+      shape.quadraticCurveTo(x + w, y, x + w, y + r);
+      shape.lineTo(x + w, y + h - r);
+      shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      shape.lineTo(x + r, y + h);
+      shape.quadraticCurveTo(x, y + h, x, y + h - r);
+      shape.lineTo(x, y + r);
+      shape.quadraticCurveTo(x, y, x + r, y);
+
+      const extrudeSettings = {
+        depth: d,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        steps: 1,
+        bevelSize: r * 0.4,
+        bevelThickness: r * 0.4
+      };
+      const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+      geom.center();
+      const mat = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    /* Text Sprite */
+    function createTextSprite(text, color, bgColor, fontSize = 28, radius = 12) {
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d');
+      ctx.font = `600 ${fontSize}px 'Inter', sans-serif`;
+      const textWidth = ctx.measureText(text).width;
+      const w = Math.ceil(textWidth + 34);
+      const h = Math.ceil(fontSize * 2.2);
+      c.width = w; c.height = h;
+
+      ctx.font = `600 ${fontSize}px 'Inter', sans-serif`;
+      ctx.fillStyle = bgColor;
+      
+      ctx.beginPath();
+      ctx.roundRect(4, 4, w - 8, h - 8, radius);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, w / 2, h / 2 + 1);
+
+      const texture = new THREE.CanvasTexture(c);
+      texture.minFilter = THREE.LinearFilter;
+      const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(w * 0.009, h * 0.009, 1);
+      return sprite;
+    }
+
+    /* =========================================================================
+     * CINEMA ELEMENTS (Reels, Clapperboard, Popcorn) on the left
+     * ========================================================================= */
+    let reviewInCurve;
+
+    function buildCinemaProps() {
+      const cinemaGroup = new THREE.Group();
+      cinemaGroup.position.set(-6.2, 0, -1.2);
+
+      // 1. Film Reel Cylinder
+      const reelGroup = new THREE.Group();
+      reelGroup.position.set(-1.2, 1.2, -1.0);
+      reelGroup.rotation.y = 0.35;
+
+      const reelDiskGeo = new THREE.CylinderGeometry(0.95, 0.95, 0.06, 32);
+      const reelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.25 });
+      const disk1 = new THREE.Mesh(reelDiskGeo, reelMat);
+      const disk2 = new THREE.Mesh(reelDiskGeo, reelMat);
+      disk2.position.y = 0.4;
+      reelGroup.add(disk1, disk2);
+
+      const coreGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.4, 32);
+      const coreMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      core.position.y = 0.2;
+      reelGroup.add(core);
+
+      // Cutout dots on reel
+      for (let i = 0; i < 6; i++) {
+        const dotGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.45, 16);
+        const dot = new THREE.Mesh(dotGeo, coreMat);
+        const ang = (i / 6) * Math.PI * 2;
+        dot.position.set(Math.cos(ang) * 0.65, 0.2, Math.sin(ang) * 0.65);
+        reelGroup.add(dot);
+      }
+      cinemaGroup.add(reelGroup);
+
+      // 2. Movie Clapperboard
+      const clapperGroup = new THREE.Group();
+      clapperGroup.position.set(0.4, 0.8, -1.4);
+      clapperGroup.rotation.y = -0.4;
+      clapperGroup.rotation.z = 0.08;
+
+      const boardBody = createRoundedBox(1.5, 1.1, 0.12, 0.05, 0x1e293b, 0.3);
+      clapperGroup.add(boardBody);
+
+      const clapperTop = createRoundedBox(1.5, 0.26, 0.14, 0.04, 0xffffff, 0.2);
+      clapperTop.position.set(0, 0.68, 0.02);
+      clapperTop.rotation.z = -0.15;
+      clapperGroup.add(clapperTop);
+      cinemaGroup.add(clapperGroup);
+
+      // 3. Popcorn Bucket
+      const popcornGroup = new THREE.Group();
+      popcornGroup.position.set(1.4, 0, -0.6);
+
+      const bucketGeo = new THREE.CylinderGeometry(0.65, 0.45, 1.1, 24);
+      const bucketMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 });
+      const bucket = new THREE.Mesh(bucketGeo, bucketMat);
+      bucket.position.y = 0.55;
+      bucket.castShadow = true;
+      popcornGroup.add(bucket);
+
+      // Fluffy golden popcorn kernels on top
+      const popMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.6 });
+      for (let i = 0; i < 18; i++) {
+        const kGeo = new THREE.SphereGeometry(0.12 + Math.random() * 0.06, 12, 8);
+        const k = new THREE.Mesh(kGeo, popMat);
+        const rad = Math.random() * 0.45;
+        const ang = Math.random() * Math.PI * 2;
+        k.position.set(Math.cos(ang) * rad, 1.15 + Math.random() * 0.18, Math.sin(ang) * rad);
+        popcornGroup.add(k);
+      }
+      cinemaGroup.add(popcornGroup);
+
+      // Conveyor table bed
+      const tableGeo = createRoundedBox(2.8, 0.5, 1.4, 0.08, 0xf1f5f9, 0.3);
+      tableGeo.position.set(0.6, 0.25, 0.9);
+      cinemaGroup.add(tableGeo);
+
+      scene.add(cinemaGroup);
+
+      // Curve feeding from cinema conveyor into model workstation
+      const inPoints = [
+        new THREE.Vector3(-6.0, 1.2, 0.9),
+        new THREE.Vector3(-3.8, 1.6, 0.6),
+        new THREE.Vector3(-2.0, 1.8, 0.2),
+        new THREE.Vector3(-0.9, 1.8, 0)
+      ];
+      reviewInCurve = new THREE.CatmullRomCurve3(inPoints);
+      const inTubeGeo = new THREE.TubeGeometry(reviewInCurve, 32, 0.12, 12, false);
+      const inTubeMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.2,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.75
+      });
+      scene.add(new THREE.Mesh(inTubeGeo, inTubeMat));
+    }
+
+    /* =========================================================================
+     * CENTER MODEL TRAINING WORKSTATION
+     * ========================================================================= */
+    let lastEvaluatedReview = "Analyzing text tokens...";
+    let lastIsPositive = true;
+
+    function initMonitorCanvas() {
+      monitorCanvas = document.getElementById('monitor-canvas');
+      monitorCtx = monitorCanvas.getContext('2d');
+      monitorTexture = new THREE.CanvasTexture(monitorCanvas);
+      monitorTexture.encoding = THREE.sRGBEncoding;
+      drawMonitor();
+    }
+
+    function drawMonitor() {
+      const w = monitorCanvas.width;
+      const h = monitorCanvas.height;
+
+      // Dark emerald neural theme
+      monitorCtx.fillStyle = '#0f172a';
+      monitorCtx.fillRect(0, 0, w, h);
+
+      // Top titlebar
+      monitorCtx.fillStyle = '#1e293b';
+      monitorCtx.fillRect(0, 0, w, 40);
+
+      monitorCtx.fillStyle = '#10b981';
+      monitorCtx.font = "bold 15px 'Fira Code', monospace";
+      monitorCtx.fillText("● IMDb SENTIMENT LAB", 20, 26);
+
+      monitorCtx.fillStyle = '#38bdf8';
+      monitorCtx.font = "12px 'Fira Code', monospace";
+      monitorCtx.textAlign = 'right';
+      monitorCtx.fillText("TRANSFORMER / RoBERTa", w - 20, 26);
+      monitorCtx.textAlign = 'left';
+
+      // Center Neural Graph / AI Symbol
+      monitorCtx.save();
+      monitorCtx.translate(w / 2, h / 2 - 15);
+      
+      const pulse = Math.sin(simTime * 4.5) * 6;
+      monitorCtx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+      monitorCtx.lineWidth = 3;
+      monitorCtx.beginPath();
+      monitorCtx.arc(0, 0, 48 + pulse, 0, Math.PI * 2);
+      monitorCtx.stroke();
+
+      monitorCtx.fillStyle = '#064e3b';
+      monitorCtx.beginPath();
+      monitorCtx.arc(0, 0, 42, 0, Math.PI * 2);
+      monitorCtx.fill();
+
+      monitorCtx.fillStyle = '#ffffff';
+      monitorCtx.font = "bold 32px 'Inter', sans-serif";
+      monitorCtx.textAlign = 'center';
+      monitorCtx.textBaseline = 'middle';
+      monitorCtx.fillText("AI", 0, 2);
+      monitorCtx.restore();
+
+      // Bottom Analysis Result Banner
+      monitorCtx.fillStyle = lastIsPositive ? '#064e3b' : '#4c0519';
+      monitorCtx.roundRect(20, h - 88, w - 40, 68, 8);
+      monitorCtx.fill();
+
+      monitorCtx.fillStyle = lastIsPositive ? '#34d399' : '#fb7185';
+      monitorCtx.font = "bold 13px 'Fira Code', monospace";
+      monitorCtx.fillText(lastIsPositive ? "★ POSITIVE SENTIMENT (Score: 0.94)" : "✖ NEGATIVE SENTIMENT (Score: 0.12)", 34, h - 62);
+
+      monitorCtx.fillStyle = '#cbd5e1';
+      monitorCtx.font = "12px 'Inter', sans-serif";
+      const truncated = lastEvaluatedReview.length > 40 ? lastEvaluatedReview.substring(0, 40) + '...' : lastEvaluatedReview;
+      monitorCtx.fillText(`"${truncated}"`, 34, h - 38);
+
+      monitorTexture.needsUpdate = true;
+    }
+
+    function buildModelTrainingStation() {
+      const station = new THREE.Group();
+      station.position.set(0, 0, 0);
+
+      // Desk
+      const desk = createRoundedBox(3.2, 0.28, 2.0, 0.1, 0xffffff, 0.25);
+      desk.position.set(0, 0.85, 0);
+      station.add(desk);
+
+      const legGeo = new THREE.CylinderGeometry(0.5, 0.65, 0.85, 32);
+      const legMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+      const leg = new THREE.Mesh(legGeo, legMat);
+      leg.position.set(0, 0.425, 0);
+      leg.castShadow = true;
+      station.add(leg);
+
+      // Server Rack Tower (Model Training)
+      const server = createRoundedBox(1.1, 2.4, 1.2, 0.08, 0xffffff, 0.2);
+      server.position.set(-1.8, 1.2, -0.6);
+      server.castShadow = true;
+      station.add(server);
+
+      // Server LED status rows
+      for (let i = 0; i < 4; i++) {
+        const slot = createRoundedBox(0.9, 0.32, 0.05, 0.03, 0x1e293b, 0.4);
+        slot.position.set(-1.8, 0.7 + i * 0.45, 0.02);
+        station.add(slot);
+
+        const ledMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x10b981 : 0x38bdf8 });
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), ledMat);
+        led.position.set(-1.45, 0.7 + i * 0.45, 0.07);
+        station.add(led);
+      }
+
+      // Desktop Monitor
+      const monitorGroup = new THREE.Group();
+      monitorGroup.position.set(0.2, 2.3, 0);
+
+      const bezel = createRoundedBox(2.8, 2.1, 0.22, 0.1, 0xffffff, 0.2);
+      monitorGroup.add(bezel);
+
+      const screenGeo = new THREE.PlaneGeometry(2.52, 1.84);
+      const screenMat = new THREE.MeshBasicMaterial({ map: monitorTexture });
+      monitorMesh = new THREE.Mesh(screenGeo, screenMat);
+      monitorMesh.position.z = 0.12;
+      monitorGroup.add(monitorMesh);
+
+      const neckGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.9, 16);
+      const neckMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+      const neck = new THREE.Mesh(neckGeo, neckMat);
+      neck.position.set(0, -1.2, -0.05);
+      monitorGroup.add(neck);
+
+      const base = createRoundedBox(1.1, 0.08, 0.9, 0.05, 0xffffff, 0.3);
+      base.position.set(0, -1.6, 0);
+      monitorGroup.add(base);
+
+      station.add(monitorGroup);
+      scene.add(station);
+    }
+
+    /* =========================================================================
+     * OUTPUT CHUTES & PEDESTALS (Positive 65% vs Negative 35%)
+     * ========================================================================= */
+    let posCurve, negCurve;
+
+    function buildSentimentPedestals() {
+      // 1. POSITIVE PATH (Mint-Green to Elevated Upper Pedestal)
+      const posPoints = [
+        new THREE.Vector3(0.9, 1.8, -0.2),
+        new THREE.Vector3(2.5, 2.2, -0.6),
+        new THREE.Vector3(4.0, 2.6, -1.0),
+        new THREE.Vector3(5.2, 2.8, -1.3)
+      ];
+      posCurve = new THREE.CatmullRomCurve3(posPoints);
+      const posTubeGeo = new THREE.TubeGeometry(posCurve, 32, 0.15, 12, false);
+      const posTubeMat = new THREE.MeshStandardMaterial({
+        color: COLORS.positive,
+        emissive: COLORS.positive,
+        emissiveIntensity: 0.3,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.8
+      });
+      scene.add(new THREE.Mesh(posTubeGeo, posTubeMat));
+
+      // Positive Pedestal & Bucket
+      const posGroup = new THREE.Group();
+      posGroup.position.set(5.2, 0, -1.3);
+
+      // Tiered Pedestal Base
+      const pedBase1 = new THREE.CylinderGeometry(1.3, 1.45, 0.4, 32);
+      const pedBase2 = new THREE.CylinderGeometry(1.05, 1.25, 1.2, 32);
+      const pedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+      const pb1 = new THREE.Mesh(pedBase1, pedMat); pb1.position.y = 0.2;
+      const pb2 = new THREE.Mesh(pedBase2, pedMat); pb2.position.y = 1.0;
+      posGroup.add(pb1, pb2);
+
+      // Green Bucket on Top
+      const bucketGeo = new THREE.CylinderGeometry(0.95, 0.75, 1.2, 32);
+      const bucketMat = new THREE.MeshStandardMaterial({
+        color: COLORS.positive,
+        roughness: 0.2,
+        metalness: 0.05
+      });
+      const bucket = new THREE.Mesh(bucketGeo, bucketMat);
+      bucket.position.y = 2.2;
+      bucket.castShadow = true;
+      posGroup.add(bucket);
+
+      // Rim
+      const rimGeo = new THREE.TorusGeometry(0.96, 0.07, 16, 32);
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 2.8;
+      posGroup.add(rim);
+
+      // Label "Positive 65%"
+      const posLabel = createTextSprite("👍 Positive 65%", "#ffffff", "rgba(16, 185, 129, 0.95)", 30, 10);
+      posLabel.position.set(0, 2.2, 1.15);
+      posGroup.add(posLabel);
+
+      scene.add(posGroup);
+
+      // 2. NEGATIVE PATH (Coral-Red to Lower Pedestal)
+      const negPoints = [
+        new THREE.Vector3(0.9, 1.6, 0.4),
+        new THREE.Vector3(2.4, 1.4, 1.2),
+        new THREE.Vector3(3.8, 1.2, 1.9),
+        new THREE.Vector3(5.0, 1.4, 2.5)
+      ];
+      negCurve = new THREE.CatmullRomCurve3(negPoints);
+      const negTubeGeo = new THREE.TubeGeometry(negCurve, 32, 0.15, 12, false);
+      const negTubeMat = new THREE.MeshStandardMaterial({
+        color: COLORS.negative,
+        emissive: COLORS.negative,
+        emissiveIntensity: 0.3,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.8
+      });
+      scene.add(new THREE.Mesh(negTubeGeo, negTubeMat));
+
+      // Negative Pedestal & Bucket
+      const negGroup = new THREE.Group();
+      negGroup.position.set(5.0, 0, 2.5);
+
+      const negPedBase = new THREE.CylinderGeometry(1.2, 1.35, 0.6, 32);
+      const npb = new THREE.Mesh(negPedBase, pedMat); npb.position.y = 0.3;
+      negGroup.add(npb);
+
+      const negBucketGeo = new THREE.CylinderGeometry(0.9, 0.72, 1.15, 32);
+      const negBucketMat = new THREE.MeshStandardMaterial({
+        color: COLORS.negative,
+        roughness: 0.2,
+        metalness: 0.05
+      });
+      const negBucket = new THREE.Mesh(negBucketGeo, negBucketMat);
+      negBucket.position.y = 1.45;
+      negBucket.castShadow = true;
+      negGroup.add(negBucket);
+
+      const negRim = new THREE.Mesh(new THREE.TorusGeometry(0.91, 0.07, 16, 32), rimMat);
+      negRim.rotation.x = Math.PI / 2;
+      negRim.position.y = 2.03;
+      negGroup.add(negRim);
+
+      // Label "Negative 35%"
+      const negLabel = createTextSprite("👎 Negative 35%", "#ffffff", "rgba(244, 63, 94, 0.95)", 30, 10);
+      negLabel.position.set(0, 1.45, 1.1);
+      negGroup.add(negLabel);
+
+      scene.add(negGroup);
+    }
+
+    function buildMetricBadges() {
+      // Top floating metric badges matching image-2.png
+      const m1 = createTextSprite("97% Accuracy", "#0284c7", "#e0f2fe", 24, 10);
+      m1.position.set(1.5, 4.8, 0);
+      scene.add(m1);
+
+      const m2 = createTextSprite("Positive 65%", "#059669", "#d1fae5", 24, 10);
+      m2.position.set(3.4, 4.8, -0.6);
+      scene.add(m2);
+
+      const m3 = createTextSprite("Negative 35%", "#e11d48", "#ffe4e6", 24, 10);
+      m3.position.set(5.3, 4.8, 0.2);
+      scene.add(m3);
+
+      // Left feature badges
+      const f1 = createTextSprite("TF-IDF", "#0f766e", "#ccfbf1", 22, 8);
+      f1.position.set(-4.5, 3.4, -0.4);
+      scene.add(f1);
+
+      const f2 = createTextSprite("LSTM", "#4338ca", "#e0e7ff", 22, 8);
+      f2.position.set(-3.2, 3.4, -0.2);
+      scene.add(f2);
+
+      const f3 = createTextSprite("Transformer", "#7c3aed", "#ede9fe", 22, 8);
+      f3.position.set(-1.8, 3.4, 0);
+      scene.add(f3);
+    }
+
+    /* Review Card Mesh */
+    function createReviewCard(reviewItem) {
+      const g = new THREE.Group();
+      const isPos = reviewItem.pos;
+
+      const plate = createRoundedBox(1.3, 0.58, 0.06, 0.05, isPos ? 0xf0fdf4 : 0xfff1f2, 0.3);
+      g.add(plate);
+
+      const icon = isPos ? "★" : "✖";
+      const short = reviewItem.text.length > 18 ? reviewItem.text.substring(0, 18) + '..' : reviewItem.text;
+      const sprite = createTextSprite(`${icon} ${short}`, isPos ? '#059669' : '#e11d48', 'transparent', 22, 0);
+      sprite.position.z = 0.05;
+      g.add(sprite);
+
+      g.userData = {
+        review: reviewItem,
+        stage: 'inflow',
+        t: 0
+      };
+      return g;
+    }
+
+    let spawnTimer = 0;
+    function spawnReview() {
+      const item = REVIEWS[Math.floor(Math.random() * REVIEWS.length)];
+      const card = createReviewCard(item);
+      scene.add(card);
+      movingCards.push(card);
+    }
+
+    function updateMovingCards(dt) {
+      for (let i = movingCards.length - 1; i >= 0; i--) {
+        const c = movingCards[i];
+        c.userData.t += dt * 0.36;
+
+        if (c.userData.stage === 'inflow') {
+          const p = c.userData.t;
+          if (p < 1) {
+            const pos = reviewInCurve.getPoint(p);
+            c.position.copy(pos);
+            c.position.y += Math.sin(p * Math.PI) * 0.12;
+            c.rotation.y = Math.sin(p * 3) * 0.15;
+          } else {
+            // Reached model station
+            c.userData.stage = 'sorted';
+            c.userData.t = 0;
+            lastEvaluatedReview = c.userData.review.text;
+            lastIsPositive = c.userData.review.pos;
+            drawMonitor();
+
+            // Flash monitor
+            gsap.to(monitorMesh.scale, { x: 1.08, y: 1.08, duration: 0.12, yoyo: true, repeat: 1 });
+          }
+        } else if (c.userData.stage === 'sorted') {
+          const p = c.userData.t * 1.35;
+          const curve = c.userData.review.pos ? posCurve : negCurve;
+          if (p < 1) {
+            const pos = curve.getPoint(p);
+            c.position.copy(pos);
+            c.rotation.z = Math.sin(p * 3) * 0.2;
+          } else {
+            scene.remove(c);
+            movingCards.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    /* Workflow Stage Navigator */
+    function goToStage(idx) {
+      currentStage = idx;
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`step-btn-${i}`);
+        if (btn) {
+          if (i === idx) btn.classList.add('active');
+          else btn.classList.remove('active');
+        }
+      }
+
+      const st = document.getElementById('status-text');
+      if (idx === 0) {
+        st.innerText = "Stage 1: Ingesting IMDb raw cinema review transcripts...";
+        gsap.to(camera.position, { x: -4.5, y: 6.8, z: 11, duration: 1.2, ease: "power2.inOut" });
+      } else if (idx === 1) {
+        st.innerText = "Stage 2: Feature Extraction - Word embeddings & TF-IDF tokenization...";
+        gsap.to(camera.position, { x: -2.2, y: 5.6, z: 9.5, duration: 1.2, ease: "power2.inOut" });
+      } else if (idx === 2) {
+        st.innerText = "Stage 3: Deep Learning Training - Comparing LSTM vs RoBERTa Transformer...";
+        gsap.to(camera.position, { x: 0, y: 5.2, z: 8.5, duration: 1.2, ease: "power2.inOut" });
+      } else if (idx === 3) {
+        st.innerText = "Stage 4: Automated Classification into Positive (65%) and Negative (35%) buckets...";
+        gsap.to(camera.position, { x: 0, y: 7.2, z: 13.8, duration: 1.2, ease: "power2.inOut" });
+      }
+    }
+
+    /* Main Render Loop */
+    let lastTime = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (isPlaying) {
+        simTime += dt;
+        spawnTimer += dt;
+        if (spawnTimer > 1.35) {
+          spawnTimer = 0;
+          spawnReview();
+        }
+        updateMovingCards(dt);
+        drawMonitor();
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /* Control Bindings */
+    document.getElementById('btn-play-pause')?.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      const icon = document.getElementById('play-icon');
+      const text = document.getElementById('play-text');
+      if (isPlaying) {
+        icon.className = "fa-solid fa-pause";
+        text.innerText = "Pause";
+      } else {
+        icon.className = "fa-solid fa-play";
+        text.innerText = "Resume";
+      }
+    });
+
+    document.getElementById('btn-prev')?.addEventListener('click', () => {
+      goToStage((currentStage + 3) % 4);
+    });
+
+    document.getElementById('btn-next')?.addEventListener('click', () => {
+      goToStage((currentStage + 1) % 4);
+    });
+
+    document.getElementById('btn-replay')?.addEventListener('click', () => {
+      goToStage(0);
+    });
+  </script>
+</body>
+</html>
