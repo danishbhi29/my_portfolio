@@ -4,6 +4,7 @@ import Header from './components/Header';
 import Hero from './components/Hero';
 import Projects from './components/Projects';
 import { About } from './components/About';
+import Skills from './components/Skills';
 import Experience from './components/Experience';
 import Resume from './components/Resume';
 import Contact from './components/Contact';
@@ -18,5 +19,23 @@ export default function App() {
     document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
     return () => { window.removeEventListener('scroll', onScroll); observer.disconnect(); };
   }, []);
-  return <><Header/><main><Hero/><Projects/><About/><Experience/><Resume/><Contact/></main>{showTop && <a href="#home" className="back-top" aria-label="Back to top"><ArrowUp size={17}/></a>}</>;
+  return (
+    <>
+      <Header />
+      <main>
+        <Hero />
+        <Projects />
+        <About />
+        <Skills />
+        <Experience />
+        <Resume />
+        <Contact />
+      </main>
+      {showTop && (
+        <a href="#home" className="back-top" aria-label="Back to top">
+          <ArrowUp size={17} />
+        </a>
+      )}
+    </>
+  );
 }
