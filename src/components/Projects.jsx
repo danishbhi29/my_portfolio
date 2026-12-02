@@ -9,9 +9,8 @@ const publicAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
 function ProjectVisual({ project }) {
   if (project.number === '04') {
     return (
-      <div className="project-visual visual-mint project-visual-imdb" aria-label="Animated IMDb sentiment-analysis workflow">
-        <img src={publicAsset('imdb-sentiment-flow.png')} alt="3D visualization of IMDb movie reviews flowing through sentiment analysis into positive and negative results" loading="lazy" />
-        <span className="imdb-flow-glow" aria-hidden="true" />
+      <div className="project-visual visual-mint project-visual-imdb">
+        <iframe src={publicAsset('imdb-sentiment-3d-clean.html')} title="Interactive 3D IMDb Sentiment Lab animation" loading="lazy" />
       </div>
     );
   }  if (project.number === '06') {
@@ -28,9 +27,8 @@ function ProjectVisual({ project }) {
     );
   }  if (project.number === '03') {
     return (
-      <div className="project-visual visual-orange project-visual-spam-flow" aria-label="Animated spam classification workflow">
-        <img src={publicAsset('spam-classifier-flow.png')} alt="Email messages flowing through an AI spam classifier into spam and ham folders" loading="lazy" />
-        <span className="spam-flow-glow" aria-hidden="true" />
+      <div className="project-visual visual-orange project-visual-spam-flow">
+        <iframe src={publicAsset('spam-classifier-3d-clean.html')} title="Interactive 3D SMS Spam Classifier animation" loading="lazy" />
       </div>
     );
   }
@@ -68,7 +66,7 @@ function ProjectCard({ project, index }) {
   const tiltHandlers = usePointerTilt(visualRef, 6);
   return (
     <article className={`project-row reveal ${index % 2 ? 'project-row-reverse' : ''}`} style={{ '--reveal-delay': `${(index % 2) * 100}ms` }}>
-      {project.number !== '01' && project.number !== '02' && project.number !== '04' && project.number !== '05' && project.number !== '06' && project.href ? <a className="project-visual-link" ref={visualRef} {...tiltHandlers} href={project.href} target="_blank" rel="noreferrer" aria-label={`Open ${project.title} on GitHub`}><ProjectVisual project={project} /></a> : <div className="project-visual-link"><ProjectVisual project={project} /></div>}
+      {project.number !== '01' && project.number !== '02' && project.number !== '03' && project.number !== '04' && project.number !== '05' && project.number !== '06' && project.href ? <a className="project-visual-link" ref={visualRef} {...tiltHandlers} href={project.href} target="_blank" rel="noreferrer" aria-label={`Open ${project.title} on GitHub`}><ProjectVisual project={project} /></a> : <div className="project-visual-link"><ProjectVisual project={project} /></div>}
       <div className="project-copy">
         <div className="project-meta"><span>{project.number}</span><span>{project.category}</span></div>
         <h3>{project.title}</h3>
