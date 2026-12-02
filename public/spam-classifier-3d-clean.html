@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SMS Spam Classifier - 3D Interactive Showcase</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Three.js & OrbitControls & GSAP -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #e9ebe2;
+      color: #212529;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    .mono { font-family: 'Fira Code', monospace; }
+
+    .hero-card {
+      background: rgba(235, 233, 226, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    }
+
+    .glass-btn {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      transition: all 0.2s ease;
+    }
+
+    .glass-btn:hover {
+      background: rgba(255, 255, 255, 0.98);
+      transform: translateY(-1px);
+    }
+
+    .glass-btn.active {
+      background: #f97316;
+      color: white;
+      border-color: #ea580c;
+    }
+
+    html, body { width: 100%; height: 100%; min-height: 0; margin: 0; overflow: hidden; background: #e9ebe2; }
+    body { position: relative; }
+    #canvas-container { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+    #canvas-container canvas { display: block; width: 100%; height: 100%; }
+    body > .absolute:not(#canvas-container), body > #monitor-canvas { display: none !important; }
+  </style>
+</head>
+<body class="w-screen h-screen overflow-hidden">
+
+  <!-- 3D Canvas -->
+  <div id="canvas-container" class="absolute inset-0 w-full h-full z-0 cursor-grab active:cursor-grabbing"></div>
+
+  <!-- TOP MINIMAL UI HEADER -->
+  <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="hero-card px-4 py-2 rounded-xl pointer-events-auto flex items-center gap-3">
+      <span class="text-xs font-semibold tracking-wider text-gray-400 mono">03 / CLASSIFICATION · NLP</span>
+      <h1 class="text-sm font-bold text-gray-900 border-l border-gray-300 pl-3">SMS Spam Classifier</h1>
+      <div class="hidden lg:flex items-center gap-1.5 mono text-[10px] border-l border-gray-300 pl-3">
+        <span class="px-1.5 py-0.5 bg-white/90 border border-gray-300/80 rounded text-gray-700">Python</span>
+        <span class="px-1.5 py-0.5 bg-white/90 border border-gray-300/80 rounded text-gray-700">scikit-learn</span>
+        <span class="px-1.5 py-0.5 bg-amber-100 border border-amber-300 rounded text-amber-800 font-medium">TF-IDF</span>
+        <span class="px-1.5 py-0.5 bg-emerald-100 border border-emerald-300 rounded text-emerald-800 font-medium">Streamlit</span>
+      </div>
+    </div>
+
+    <!-- Workflow Stages Navigation -->
+    <div class="hero-card p-1.5 rounded-xl pointer-events-auto flex items-center gap-1 text-[11px] mono">
+      <button onclick="goToStage(0)" id="step-btn-0" class="glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-full bg-orange-500 text-white flex items-center justify-center text-[9px] font-bold">1</span>
+        <span class="hidden sm:inline">Ingest SMS</span>
+      </button>
+
+      <button onclick="goToStage(1)" id="step-btn-1" class="glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-full bg-gray-300 text-gray-700 flex items-center justify-center text-[9px] font-bold">2</span>
+        <span class="hidden sm:inline">TF-IDF Vector</span>
+      </button>
+
+      <button onclick="goToStage(2)" id="step-btn-2" class="glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-full bg-gray-300 text-gray-700 flex items-center justify-center text-[9px] font-bold">3</span>
+        <span class="hidden sm:inline">AI Inference</span>
+      </button>
+
+      <button onclick="goToStage(3)" id="step-btn-3" class="glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-full bg-gray-300 text-gray-700 flex items-center justify-center text-[9px] font-bold">4</span>
+        <span class="hidden sm:inline">Sort Spam & Ham</span>
+      </button>
+
+      <button id="btn-replay" class="glass-btn px-2 py-1 rounded-lg text-gray-700 ml-1" title="Replay Sequence">
+        <i class="fa-solid fa-rotate-right text-[10px]"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- BOTTOM CONTROL BAR -->
+  <div class="absolute bottom-3 left-1/2 transform -translate-x-1/2 z-20 w-11/12 max-w-lg pointer-events-auto">
+    <div class="hero-card px-4 py-2 rounded-full flex items-center justify-between shadow-md">
+      <div class="flex items-center gap-2 overflow-hidden mr-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-orange-500 animate-ping shrink-0"></span>
+        <span id="status-text" class="text-[11px] font-medium mono text-gray-700 truncate">Stage 1: Streaming incoming raw SMS messages...</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-prev" class="w-7 h-7 rounded-full glass-btn flex items-center justify-center text-[10px] text-gray-700">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <button id="btn-play-pause" class="px-2.5 py-1 rounded-full glass-btn text-[10px] font-semibold mono text-orange-800 flex items-center gap-1">
+          <i id="play-icon" class="fa-solid fa-pause"></i>
+          <span id="play-text">Pause</span>
+        </button>
+        <button id="btn-next" class="w-7 h-7 rounded-full glass-btn flex items-center justify-center text-[10px] text-gray-700">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offscreen Monitor Texture Canvas -->
+  <canvas id="monitor-canvas" width="512" height="384" class="hidden"></canvas>
+
+  <script>
+    /* =========================================================================
+     * THREE.JS & STATE SETUP FOR SMS SPAM CLASSIFIER
+     * ========================================================================= */
+    let scene, camera, renderer, controls;
+    let monitorMesh, monitorCanvas, monitorCtx, monitorTexture;
+    let particles = [];
+    let movingCards = [];
+    let isPlaying = true;
+    let currentStage = 0;
+    let simTime = 0;
+
+    const COLORS = {
+      bg: 0xe9ebe2,
+      grid: 0xc8c6be,
+      desk: 0xf5f5f0,
+      computer: 0xffffff,
+      accentSpam: 0xef4444,
+      accentHam: 0x10b981,
+      chuteSpam: 0xff7b7b,
+      chuteHam: 0x86efac,
+      textDark: '#1e293b'
+    };
+
+    const SAMPLE_SMS = [
+      { text: "WIN $1000 cash! Text CLAIM to 88202 now", spam: true },
+      { text: "Hey Danish, are we having lunch today at 1pm?", spam: false },
+      { text: "URGENT: Your bank card is suspended. Click link", spam: true },
+      { text: "Model evaluation reached 97.10% test accuracy", spam: false },
+      { text: "Congratulations selected for £5000 loan today", spam: true },
+      { text: "See you at the university library later!", spam: false },
+      { text: "FREE Entry to win secret prize! Reply YES", spam: true },
+      { text: "Pull request merged into main branch successfully", spam: false }
+    ];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initScene();
+      initMonitorCanvas();
+      buildEnvironment();
+      buildComputerStation();
+      buildSortingPathsAndBuckets();
+      buildFloatingBadges();
+      setupLighting();
+      animate();
+    });
+
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(COLORS.bg);
+      scene.fog = new THREE.Fog(COLORS.bg, 25, 75);
+
+      camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 6.8, 12.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.maxPolarAngle = Math.PI / 2 - 0.02;
+      controls.minDistance = 4;
+      controls.maxDistance = 25;
+      controls.target.set(0, 1.4, 0);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+    }
+
+    function setupLighting() {
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.88);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      dirLight.position.set(7, 15, 9);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.bias = -0.0001;
+      scene.add(dirLight);
+
+      // Subtle colored bounce lights
+      const spamLight = new THREE.PointLight(0xef4444, 0.6, 6);
+      spamLight.position.set(-4.5, 2.5, 2.2);
+      scene.add(spamLight);
+
+      const hamLight = new THREE.PointLight(0x10b981, 0.6, 6);
+      hamLight.position.set(4.8, 2.5, 1.2);
+      scene.add(hamLight);
+    }
+
+    function buildEnvironment() {
+      const grid = new THREE.GridHelper(50, 50, COLORS.grid, COLORS.grid);
+      grid.position.y = 0;
+      grid.material.opacity = 0.65;
+      grid.material.transparent = true;
+      scene.add(grid);
+
+      const planeGeo = new THREE.PlaneGeometry(80, 80);
+      const planeMat = new THREE.ShadowMaterial({ opacity: 0.12 });
+      const shadowPlane = new THREE.Mesh(planeGeo, planeMat);
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.y = -0.01;
+      shadowPlane.receiveShadow = true;
+      scene.add(shadowPlane);
+    }
+
+    /* Helper: create rounded box */
+    function createRoundedBox(w, h, d, r, color, roughness = 0.3) {
+      const shape = new THREE.Shape();
+      const x = -w/2, y = -h/2;
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + w - r, y);
+      shape.quadraticCurveTo(x + w, y, x + w, y + r);
+      shape.lineTo(x + w, y + h - r);
+      shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      shape.lineTo(x + r, y + h);
+      shape.quadraticCurveTo(x, y + h, x, y + h - r);
+      shape.lineTo(x, y + r);
+      shape.quadraticCurveTo(x, y, x + r, y);
+
+      const extrudeSettings = {
+        depth: d,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        steps: 1,
+        bevelSize: r * 0.4,
+        bevelThickness: r * 0.4
+      };
+      const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+      geom.center();
+      const mat = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    /* Create Text Canvas Sprite */
+    function createTextSprite(text, color, bgColor, fontSize = 28, radius = 12) {
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d');
+      ctx.font = `600 ${fontSize}px 'Inter', sans-serif`;
+      const textWidth = ctx.measureText(text).width;
+      const w = Math.ceil(textWidth + 32);
+      const h = Math.ceil(fontSize * 2.2);
+      c.width = w; c.height = h;
+
+      ctx.font = `600 ${fontSize}px 'Inter', sans-serif`;
+      ctx.fillStyle = bgColor;
+      
+      // Rounded rect
+      ctx.beginPath();
+      ctx.roundRect(4, 4, w - 8, h - 8, radius);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, w / 2, h / 2 + 1);
+
+      const texture = new THREE.CanvasTexture(c);
+      texture.minFilter = THREE.LinearFilter;
+      const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(w * 0.009, h * 0.009, 1);
+      return sprite;
+    }
+
+    /* 2D Canvas for Live Computer Screen */
+    let lastClassifiedText = "TF-IDF Vectorizing...";
+    let lastClassificationSpam = false;
+
+    function initMonitorCanvas() {
+      monitorCanvas = document.getElementById('monitor-canvas');
+      monitorCtx = monitorCanvas.getContext('2d');
+      monitorTexture = new THREE.CanvasTexture(monitorCanvas);
+      monitorTexture.encoding = THREE.sRGBEncoding;
+      drawMonitorScreen();
+    }
+
+    function drawMonitorScreen() {
+      const w = monitorCanvas.width;
+      const h = monitorCanvas.height;
+
+      // Clean bright clay monitor display
+      monitorCtx.fillStyle = '#10b981';
+      monitorCtx.fillRect(0, 0, w, h);
+
+      // Inner screen background
+      monitorCtx.fillStyle = '#064e3b';
+      monitorCtx.fillRect(12, 12, w - 24, h - 24);
+
+      // Top titlebar
+      monitorCtx.fillStyle = '#047857';
+      monitorCtx.fillRect(12, 12, w - 24, 42);
+
+      monitorCtx.fillStyle = '#ffffff';
+      monitorCtx.font = "bold 16px 'Fira Code', monospace";
+      monitorCtx.fillText("● AI SPAM DETECTOR", 28, 38);
+
+      monitorCtx.fillStyle = '#34d399';
+      monitorCtx.font = "13px 'Fira Code', monospace";
+      monitorCtx.textAlign = 'right';
+      monitorCtx.fillText("97.10% ACC", w - 28, 38);
+      monitorCtx.textAlign = 'left';
+
+      // Center Brain & Neural Graph
+      monitorCtx.save();
+      monitorCtx.translate(w / 2, h / 2 - 15);
+      
+      // Pulse ring
+      const pulse = Math.sin(simTime * 4) * 6;
+      monitorCtx.strokeStyle = 'rgba(52, 211, 153, 0.4)';
+      monitorCtx.lineWidth = 3;
+      monitorCtx.beginPath();
+      monitorCtx.arc(0, 0, 48 + pulse, 0, Math.PI * 2);
+      monitorCtx.stroke();
+
+      // Brain circle background
+      monitorCtx.fillStyle = '#065f46';
+      monitorCtx.beginPath();
+      monitorCtx.arc(0, 0, 42, 0, Math.PI * 2);
+      monitorCtx.fill();
+
+      // Big Brain Icon / Symbol
+      monitorCtx.fillStyle = '#ffffff';
+      monitorCtx.font = "bold 32px 'Inter', sans-serif";
+      monitorCtx.textAlign = 'center';
+      monitorCtx.textBaseline = 'middle';
+      monitorCtx.fillText("AI", 0, 2);
+      monitorCtx.restore();
+
+      // Bottom Status Card
+      monitorCtx.fillStyle = '#022c22';
+      monitorCtx.roundRect(24, h - 90, w - 48, 65, 8);
+      monitorCtx.fill();
+
+      monitorCtx.fillStyle = lastClassificationSpam ? '#f87171' : '#6ee7b7';
+      monitorCtx.font = "bold 13px 'Fira Code', monospace";
+      monitorCtx.fillText(lastClassificationSpam ? "⚠ DETECTED: SPAM (High Prob)" : "✓ DETECTED: HAM (Clean)", 38, h - 64);
+
+      monitorCtx.fillStyle = '#94a3b8';
+      monitorCtx.font = "12px 'Inter', sans-serif";
+      const truncated = lastClassifiedText.length > 42 ? lastClassifiedText.substring(0, 42) + '...' : lastClassifiedText;
+      monitorCtx.fillText(truncated, 38, h - 40);
+
+      monitorTexture.needsUpdate = true;
+    }
+
+    function buildComputerStation() {
+      const stationGroup = new THREE.Group();
+
+      // Modern Rounded Stand/Desk
+      const desk = createRoundedBox(3.4, 0.28, 2.2, 0.12, 0xffffff, 0.25);
+      desk.position.set(0, 0.85, 0);
+      stationGroup.add(desk);
+
+      // Cylindrical Desk Pedestal Leg
+      const legGeo = new THREE.CylinderGeometry(0.5, 0.65, 0.85, 32);
+      const legMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+      const leg = new THREE.Mesh(legGeo, legMat);
+      leg.position.set(0, 0.425, 0);
+      leg.castShadow = true;
+      stationGroup.add(leg);
+
+      // Computer Monitor
+      const monitorGroup = new THREE.Group();
+      monitorGroup.position.set(0, 2.3, 0);
+
+      // Screen Bezel Box
+      const bezel = createRoundedBox(2.8, 2.1, 0.22, 0.1, 0xffffff, 0.2);
+      monitorGroup.add(bezel);
+
+      // Screen Display Quad
+      const screenGeo = new THREE.PlaneGeometry(2.52, 1.84);
+      const screenMat = new THREE.MeshBasicMaterial({ map: monitorTexture });
+      monitorMesh = new THREE.Mesh(screenGeo, screenMat);
+      monitorMesh.position.z = 0.12;
+      monitorGroup.add(monitorMesh);
+
+      // Monitor Stand Neck & Base
+      const neckGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.9, 16);
+      const neckMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+      const neck = new THREE.Mesh(neckGeo, neckMat);
+      neck.position.set(0, -1.2, -0.05);
+      monitorGroup.add(neck);
+
+      const base = createRoundedBox(1.1, 0.08, 0.9, 0.05, 0xffffff, 0.3);
+      base.position.set(0, -1.6, 0);
+      monitorGroup.add(base);
+
+      // Mini Keyboard & Mouse
+      const kb = createRoundedBox(1.2, 0.05, 0.45, 0.04, 0xf1f5f9, 0.4);
+      kb.position.set(0, 1.02, 0.6);
+      stationGroup.add(kb);
+
+      const mouse = createRoundedBox(0.14, 0.04, 0.22, 0.03, 0xffffff, 0.3);
+      mouse.position.set(0.85, 1.02, 0.6);
+      stationGroup.add(mouse);
+
+      stationGroup.add(monitorGroup);
+      scene.add(stationGroup);
+    }
+
+    /* Spline Curves & Sorting Paths */
+    let inCurve, spamCurve, hamCurve;
+
+    function buildSortingPathsAndBuckets() {
+      // Inflow Curved Spline (SMS coming in from upper left)
+      const inPoints = [
+        new THREE.Vector3(-8.5, 4.2, -2.8),
+        new THREE.Vector3(-5.5, 3.4, -1.6),
+        new THREE.Vector3(-3.2, 2.4, -0.6),
+        new THREE.Vector3(-1.4, 1.8, 0)
+      ];
+      inCurve = new THREE.CatmullRomCurve3(inPoints);
+      const inTubeGeo = new THREE.TubeGeometry(inCurve, 32, 0.12, 12, false);
+      const inTubeMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.6
+      });
+      scene.add(new THREE.Mesh(inTubeGeo, inTubeMat));
+
+      // Outflow 1: SPAM Path (Red Curved Chute into Red Bucket)
+      const spamPoints = [
+        new THREE.Vector3(-0.6, 1.6, 0.2),
+        new THREE.Vector3(-2.2, 1.4, 0.9),
+        new THREE.Vector3(-3.5, 1.0, 1.6),
+        new THREE.Vector3(-4.5, 0.7, 2.3)
+      ];
+      spamCurve = new THREE.CatmullRomCurve3(spamPoints);
+      const spamTubeGeo = new THREE.TubeGeometry(spamCurve, 32, 0.14, 12, false);
+      const spamTubeMat = new THREE.MeshStandardMaterial({
+        color: COLORS.accentSpam,
+        emissive: COLORS.accentSpam,
+        emissiveIntensity: 0.25,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.75
+      });
+      scene.add(new THREE.Mesh(spamTubeGeo, spamTubeMat));
+
+      // SPAM BUCKET (Red container matching image.png)
+      const spamBucketGroup = new THREE.Group();
+      spamBucketGroup.position.set(-4.5, 0, 2.3);
+
+      const bucketGeo = new THREE.CylinderGeometry(0.85, 0.7, 1.2, 32, 1, false);
+      const bucketMat = new THREE.MeshStandardMaterial({
+        color: COLORS.accentSpam,
+        roughness: 0.25,
+        metalness: 0.1
+      });
+      const bucketMesh = new THREE.Mesh(bucketGeo, bucketMat);
+      bucketMesh.position.y = 0.6;
+      bucketMesh.castShadow = true;
+      spamBucketGroup.add(bucketMesh);
+
+      // Bucket Top Rim
+      const rimGeo = new THREE.TorusGeometry(0.86, 0.06, 16, 32);
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 1.2;
+      spamBucketGroup.add(rim);
+
+      // Sprite Label "Spam 30%"
+      const spamLabel = createTextSprite("⚠ Spam 30%", "#ffffff", "rgba(220, 38, 38, 0.95)", 30, 10);
+      spamLabel.position.set(0, 0.6, 1.05);
+      spamBucketGroup.add(spamLabel);
+
+      scene.add(spamBucketGroup);
+
+      // Outflow 2: HAM Path (Green Curved Chute into Green Box)
+      const hamPoints = [
+        new THREE.Vector3(0.6, 1.6, 0.1),
+        new THREE.Vector3(2.4, 1.4, 0.5),
+        new THREE.Vector3(3.8, 1.0, 0.9),
+        new THREE.Vector3(4.8, 0.7, 1.2)
+      ];
+      hamCurve = new THREE.CatmullRomCurve3(hamPoints);
+      const hamTubeGeo = new THREE.TubeGeometry(hamCurve, 32, 0.14, 12, false);
+      const hamTubeMat = new THREE.MeshStandardMaterial({
+        color: COLORS.accentHam,
+        emissive: COLORS.accentHam,
+        emissiveIntensity: 0.25,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.75
+      });
+      scene.add(new THREE.Mesh(hamTubeGeo, hamTubeMat));
+
+      // HAM BOX (Mint-green container tray matching image.png)
+      const hamBoxGroup = new THREE.Group();
+      hamBoxGroup.position.set(4.8, 0, 1.2);
+
+      const hamBox = createRoundedBox(1.8, 1.1, 1.5, 0.08, 0xffffff, 0.2);
+      hamBox.position.y = 0.55;
+      hamBox.castShadow = true;
+      hamBoxGroup.add(hamBox);
+
+      // Inner green container accent
+      const innerAccent = createRoundedBox(1.68, 0.9, 1.38, 0.06, COLORS.accentHam, 0.3);
+      innerAccent.position.set(0, 0.6, 0);
+      hamBoxGroup.add(innerAccent);
+
+      // Sprite Label "Ham 70%"
+      const hamLabel = createTextSprite("✓ Ham 70%", "#ffffff", "rgba(16, 185, 129, 0.95)", 30, 10);
+      hamLabel.position.set(0, 0.6, 0.95);
+      hamBoxGroup.add(hamLabel);
+
+      scene.add(hamBoxGroup);
+    }
+
+    function buildFloatingBadges() {
+      // Badges along the inflow and model pipeline
+      const b1 = createTextSprite("TF-IDF", "#0f766e", "#ccfbf1", 24, 8);
+      b1.position.set(-5.6, 4.2, -1.8);
+      scene.add(b1);
+
+      const b2 = createTextSprite("Classify", "#0369a1", "#e0f2fe", 24, 8);
+      b2.position.set(-3.6, 3.2, -0.9);
+      scene.add(b2);
+
+      const b3 = createTextSprite("ML Model", "#6b21a8", "#f3e8ff", 24, 8);
+      b3.position.set(0, 3.8, 0);
+      scene.add(b3);
+
+      const b4 = createTextSprite("Balanced Logistic Regression", "#334155", "#f8fafc", 22, 8);
+      b4.position.set(0, 4.4, 0);
+      scene.add(b4);
+    }
+
+    /* Message Card Mesh Builder */
+    function createMessageCardMesh(smsItem) {
+      const g = new THREE.Group();
+      
+      const isSpam = smsItem.spam;
+      const cardColor = isSpam ? 0xfff1f2 : 0xf0fdf4;
+      const borderColor = isSpam ? 0xfecdd3 : 0xbbf7d0;
+
+      // Card plate
+      const plate = createRoundedBox(1.25, 0.55, 0.06, 0.05, cardColor, 0.3);
+      g.add(plate);
+
+      // Mini text sprite
+      const icon = isSpam ? "⚠" : "✉";
+      const shortText = smsItem.text.length > 18 ? smsItem.text.substring(0, 18) + '..' : smsItem.text;
+      const sprite = createTextSprite(`${icon} ${shortText}`, isSpam ? '#b91c1c' : '#15803d', 'transparent', 22, 0);
+      sprite.position.z = 0.05;
+      g.add(sprite);
+
+      g.userData = {
+        sms: smsItem,
+        progress: 0,
+        stage: 'inflow', // 'inflow' -> 'eval' -> 'sorted'
+        t: 0
+      };
+
+      return g;
+    }
+
+    /* Spawn SMS message card */
+    let spawnTimer = 0;
+    function spawnMessage() {
+      const item = SAMPLE_SMS[Math.floor(Math.random() * SAMPLE_SMS.length)];
+      const card = createMessageCardMesh(item);
+      scene.add(card);
+      movingCards.push(card);
+    }
+
+    function updateMovingCards(dt) {
+      for (let i = movingCards.length - 1; i >= 0; i--) {
+        const c = movingCards[i];
+        c.userData.t += dt * 0.38;
+
+        if (c.userData.stage === 'inflow') {
+          const p = c.userData.t;
+          if (p < 1) {
+            const pos = inCurve.getPoint(p);
+            c.position.copy(pos);
+            c.position.y += Math.sin(p * Math.PI) * 0.15;
+            c.rotation.y = Math.sin(p * 4) * 0.15;
+          } else {
+            // Hit AI Computer Station
+            c.userData.stage = 'sorted';
+            c.userData.t = 0;
+            lastClassifiedText = c.userData.sms.text;
+            lastClassificationSpam = c.userData.sms.spam;
+            drawMonitorScreen();
+
+            // Screen flash effect
+            gsap.to(monitorMesh.scale, { x: 1.08, y: 1.08, duration: 0.12, yoyo: true, repeat: 1 });
+          }
+        } else if (c.userData.stage === 'sorted') {
+          const p = c.userData.t * 1.35;
+          const curve = c.userData.sms.spam ? spamCurve : hamCurve;
+          if (p < 1) {
+            const pos = curve.getPoint(p);
+            c.position.copy(pos);
+            c.rotation.z = Math.sin(p * 3) * 0.2;
+          } else {
+            // Dropped in bucket!
+            scene.remove(c);
+            movingCards.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    /* Workflow Stage Selection */
+    function goToStage(idx) {
+      currentStage = idx;
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`step-btn-${i}`);
+        if (btn) {
+          if (i === idx) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        }
+      }
+
+      const st = document.getElementById('status-text');
+      if (idx === 0) {
+        st.innerText = "Stage 1: Streaming incoming raw SMS messages from user inputs...";
+        gsap.to(camera.position, { x: -4, y: 6.5, z: 10, duration: 1.2, ease: "power2.inOut" });
+      } else if (idx === 1) {
+        st.innerText = "Stage 2: Text Preprocessing & TF-IDF Vector Extraction...";
+        gsap.to(camera.position, { x: -2, y: 5.5, z: 9, duration: 1.2, ease: "power2.inOut" });
+      } else if (idx === 2) {
+        st.innerText = "Stage 3: AI Inference - Evaluating with Balanced Logistic Regression...";
+        gsap.to(camera.position, { x: 0, y: 4.8, z: 7.8, duration: 1.2, ease: "power2.inOut" });
+      } else if (idx === 3) {
+        st.innerText = "Stage 4: Automated Routing: Spam (30%) vs Verified Ham (70%)...";
+        gsap.to(camera.position, { x: 0, y: 6.8, z: 12.5, duration: 1.2, ease: "power2.inOut" });
+      }
+    }
+
+    /* Animation Loop */
+    let lastTime = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (isPlaying) {
+        simTime += dt;
+        spawnTimer += dt;
+        if (spawnTimer > 1.25) {
+          spawnTimer = 0;
+          spawnMessage();
+        }
+        updateMovingCards(dt);
+        drawMonitorScreen();
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /* Controls button bindings */
+    document.getElementById('btn-play-pause')?.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      const icon = document.getElementById('play-icon');
+      const text = document.getElementById('play-text');
+      if (isPlaying) {
+        icon.className = "fa-solid fa-pause";
+        text.innerText = "Pause";
+      } else {
+        icon.className = "fa-solid fa-play";
+        text.innerText = "Resume";
+      }
+    });
+
+    document.getElementById('btn-prev')?.addEventListener('click', () => {
+      goToStage((currentStage + 3) % 4);
+    });
+
+    document.getElementById('btn-next')?.addEventListener('click', () => {
+      goToStage((currentStage + 1) % 4);
+    });
+
+    document.getElementById('btn-replay')?.addEventListener('click', () => {
+      goToStage(0);
+    });
+  </script>
+</body>
+</html>
